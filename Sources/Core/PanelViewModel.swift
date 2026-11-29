@@ -61,7 +61,8 @@ final class PanelViewModel: NSObject, ObservableObject {
             if !prevChgs.isEmpty {
                 let up = prevChgs.filter { $0 >= 9.5 }.count
                 s.promotion = (Double(up) / Double(prevChgs.count) * 1000).rounded() / 10
-                s.avgPremium = (prevChgs.reduce(0, +) / Double(prevChgs.count) * 100).rounded() / 100
+                let premSum = prevChgs.reduce(0.0, +)   
+                s.avgPremium = ((premSum / Double(prevChgs.count) * 100).rounded()) / 100
             } else {
                 s.promotion = V2Engine.promotion(qs: qs)
             }
