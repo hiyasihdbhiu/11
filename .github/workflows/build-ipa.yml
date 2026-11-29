@@ -1,0 +1,42 @@
+name: 构建未签名IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen 并生成工程
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      - name: 无签名编译（Release / 真机）
+        run: |
+          xcodebuild -project V2Panel.xcodeproj -scheme V2Panel \
+            -configuration Release -destination 'generic/platform=iOS' \
+            archive -archivePath build/V2Panel.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}
+
+      - name: 打包 IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R "build/V2Panel.xcarchive/Products/Applications/V2Panel.app" build/Payload/
+          cd build
+          zip -qr V2Panel-unsigned.ipa Payload
+          ls -lh V2Panel-unsigned.ipa
+
+      - name: 上传 IPA 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: V2Panel-unsigned-ipa
+          path: build/V2Panel-unsigned.ipa
+          retention-days: 30
