@@ -86,7 +86,7 @@ private struct EMResponse: Decodable {
 private struct EMData: Decodable {
     let pool: [PoolStock]?
 }
-private struct PoolStock: Decodable {
+struct PoolStock: Decodable {
     let c: String?     // 代码
     let n: String?     // 名称
     let lbc: Int?      // 连板数
