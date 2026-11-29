@@ -94,7 +94,31 @@ struct PoolStock: Decodable {
     let zbc: Int?      // 炸板次数
     let hybk: String?  // 东财行业
     let zdf: Double?   // 涨跌幅(qs池)
-    let fbt: String?   // 首次封板时间 HHmmss（一字板判定用）
+    let fbt: String?   // 首次封板时间 HMMSS（一字板判定用）
+
+    enum CodingKeys: String, CodingKey {
+        case c, n, lbc, fund, zbc, hybk, zdf, fbt
+    }
+
+    /// 东财字段类型不稳定（fbt 有时是数字 92500 有时是字符串），逐个容错解码，
+    /// 单个字段坏了不影响整条
+    init(from decoder: Decoder) throws {
+        let cc = try decoder.container(keyedBy: CodingKeys.self)
+        c    = try? cc.decode(String.self, forKey: .c)
+        n    = try? cc.decode(String.self, forKey: .n)
+        lbc  = try? cc.decode(Int.self, forKey: .lbc)
+        fund = try? cc.decode(Double.self, forKey: .fund)
+        zbc  = try? cc.decode(Int.self, forKey: .zbc)
+        hybk = try? cc.decode(String.self, forKey: .hybk)
+        zdf  = try? cc.decode(Double.self, forKey: .zdf)
+        if let s = try? cc.decode(String.self, forKey: .fbt) {
+            fbt = s
+        } else if let i = try? cc.decode(Int.self, forKey: .fbt) {
+            fbt = String(i)
+        } else {
+            fbt = nil
+        }
+    }
 }
 
 final class EastmoneyFeed {
@@ -143,9 +167,6 @@ final class EastmoneyFeed {
         async let zbD = session.data(from: poolURL("getTopicZBPool", date: date, sort: "fbt%3Aasc", pagesize: 200))
         async let qsD = session.data(from: poolURL("getTopicQSPool", date: date, sort: "zdf%3Aasc", pagesize: 200))
         let (z0, d0, b0, q0) = try await (ztD, dtD, zbD, qsD)
-        func decode(_ t: (Data, URLResponse)) throws -> [PoolStock] {
-            try JSONDecoder().decode(EMResponse.self, from: t.0).data?.pool ?? []
-        }
         func decodeOpt(_ t: (Data, URLResponse)?) -> [PoolStock] {
             guard let t = t else { return [] }
             return (try? JSONDecoder().decode(EMResponse.self, from: t.0).data?.pool) ?? []
@@ -162,7 +183,7 @@ final class EastmoneyFeed {
         }
         let zbP = try? await session.data(from: poolURL("getTopicZBPool", date: prevDate, sort: "fbt%3Aasc", pagesize: 200))
         prevZb = decodeOpt(zbP)
-        return (try decode(z0), try decode(d0).count, try decode(b0).count, try decode(q0),
+        return (decodeOpt(z0), decodeOpt(d0).count, decodeOpt(b0).count, decodeOpt(q0),
                 prevZt, prevZb, prevDate)
     }
 
